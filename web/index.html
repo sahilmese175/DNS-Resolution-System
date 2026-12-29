@@ -1,0 +1,1116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DNS Resolution System — C++ OOP Network Observatory</title>
+<style>
+  :root {
+    --bg: #F1F5F9;
+    --bg-elev: #FFFFFF;
+    --bg-card: #FFFFFF;
+    --bg-soft: #F8FAFC;
+    --border: #E2E8F0;
+    --ink: #0F172A;
+    --muted: #64748B;
+    --accent: #2563EB;
+    --accent-2: #0EA5E9;
+    --root: #2563EB;
+    --tld: #0EA5E9;
+    --auth: #E11D48;
+    --hit: #D97706;
+    --ok: #059669;
+    --warn: #D97706;
+    --bad: #DC2626;
+    --sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+    --mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
+    --shadow: 0 1px 3px rgba(15, 23, 42, .06), 0 4px 14px rgba(15, 23, 42, .04);
+  }
+  [data-theme="dark"] {
+    --bg: #0b1020;
+    --bg-elev: #121931;
+    --bg-card: #161f3d;
+    --bg-soft: #1d284d;
+    --border: #293663;
+    --ink: #eef2ff;
+    --muted: #9aa7cc;
+    --accent: #2563EB;
+    --accent-2: #0EA5E9;
+    --root: #818cf8;
+    --tld: #0EA5E9;
+    --auth: #fb7185;
+    --hit: #fbbf24;
+    --ok: #34d399;
+    --warn: #f59e0b;
+    --bad: #f43f5e;
+    --shadow: 0 12px 32px rgba(0, 0, 0, .35);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.5 var(--sans);
+    min-height: 100vh;
+  }
+  .shell { max-width: 1280px; margin: 0 auto; padding: 20px 22px 64px; }
+
+  /* Topbar */
+  .topbar {
+    display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between;
+    background: var(--bg-elev); border: 1px solid var(--border); border-radius: 14px;
+    padding: 14px 18px; box-shadow: var(--shadow); margin-bottom: 18px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 40px; height: 40px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    display: grid; place-items: center; font: 700 1rem var(--mono); color: #fff;
+  }
+  .brand h1 { margin: 0; font-size: 1.2rem; font-weight: 700; letter-spacing: -.01em; }
+  .brand .sub { font-size: .82rem; color: var(--muted); }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 999px;
+    background: var(--bg-soft); border: 1px solid var(--border); font-size: .82rem; color: var(--muted);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .dot.off { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
+  .ctrl-select, .btn {
+    border: 1px solid var(--border); background: var(--bg-soft); color: var(--ink);
+    border-radius: 8px; padding: 7px 11px; font: 500 .86rem var(--sans); cursor: pointer;
+    transition: border-color .15s, transform .1s, background .15s;
+  }
+  .ctrl-select:hover, .btn:hover { border-color: var(--accent); }
+  .btn-primary {
+    background: #2563EB; color: #FFFFFF; border: 1px solid #2563EB; font-weight: 600;
+  }
+  .btn-primary:hover { background: #1D4ED8; border-color: #1D4ED8; }
+  .btn-accent2 { background: #F0F9FF; border-color: #0EA5E9; color: #0284C7; font-weight: 600; }
+  [data-theme="dark"] .btn-accent2 { background: rgba(14, 165, 233, .14); border-color: #0EA5E9; color: #38BDF8; }
+  .btn:disabled { opacity: .55; cursor: progress; }
+
+  /* KPI strip */
+  .kpis {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px;
+  }
+  .kpi {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .kpi .lbl { font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .kpi .val { font: 700 1.35rem var(--mono); margin-top: 2px; }
+  .kpi .hint-s { font-size: .76rem; color: var(--muted); }
+  .ring { width: 44px; height: 44px; transform: rotate(-90deg); }
+
+  /* Tabs */
+  .tabs {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px;
+    border-bottom: 1px solid var(--border); padding-bottom: 10px;
+  }
+  .tab {
+    background: transparent; border: 1px solid transparent; color: var(--muted);
+    padding: 8px 14px; border-radius: 9px; font: 600 .9rem var(--sans); cursor: pointer;
+  }
+  .tab:hover { color: var(--ink); background: var(--bg-soft); }
+  .tab.active {
+    background: var(--bg-card); border-color: var(--border); color: var(--ink);
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* Grid layout for resolver tab */
+  .grid-main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
+  .card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 18px; box-shadow: var(--shadow); margin-bottom: 16px;
+  }
+  .card-title {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin: 0 0 12px; font-size: 1rem; font-weight: 700;
+  }
+
+  /* Search box */
+  .ask {
+    display: flex; flex-wrap: wrap; gap: 8px; padding: 8px;
+    background: var(--bg-soft); border: 1px solid var(--border); border-radius: 12px;
+  }
+  .ask:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(99, 102, 241, .2); }
+  .ask input {
+    flex: 1; min-width: 210px; border: 0; background: transparent; color: var(--ink);
+    font: 500 1.05rem var(--mono); padding: 8px 10px; outline: none;
+  }
+  .ask select {
+    border: 1px solid var(--border); background: var(--bg-elev); color: var(--ink);
+    border-radius: 8px; padding: 8px 10px; font: 600 .9rem var(--mono); cursor: pointer;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; align-items: center; }
+  .chips .lbl { font-size: .8rem; color: var(--muted); margin-right: 4px; }
+  .chip {
+    background: var(--bg-soft); border: 1px solid var(--border); color: var(--ink);
+    border-radius: 999px; padding: 4px 11px; font: 500 .8rem var(--mono); cursor: pointer;
+  }
+  .chip:hover { border-color: var(--accent-2); color: var(--accent-2); }
+
+  /* Visual Hierarchy SVG */
+  .viz-wrap {
+    margin-top: 14px; background: var(--bg-elev); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px; overflow-x: auto;
+  }
+  .viz-wrap svg { width: 100%; min-width: 620px; height: auto; display: block; }
+
+  /* Hop Track */
+  .track { position: relative; margin: 18px 0 6px; padding-left: 34px; }
+  .track::before { content: ""; position: absolute; left: 8px; top: 8px; bottom: 20px; width: 2px; background: var(--border); }
+  .stop { position: relative; padding-bottom: 16px; opacity: 0; animation: arrive .35s ease forwards; animation-delay: calc(var(--i) * 90ms); }
+  .stop::before {
+    content: ""; position: absolute; left: -33px; top: 5px; width: 14px; height: 14px; border-radius: 50%;
+    background: var(--c); box-shadow: 0 0 0 4px var(--bg-card);
+  }
+  .stop.side { margin-left: 22px; }
+  .stop.side::before { width: 11px; height: 11px; left: -31px; top: 6px; }
+  .role { font-weight: 700; color: var(--c); font-size: .92rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .srv { font: .88rem var(--mono); color: var(--ink); word-break: break-all; }
+  .note { color: var(--muted); font-size: .85rem; }
+  .sidenote { color: var(--muted); font-size: .84rem; margin: 2px 0 8px 22px; font-style: italic; }
+  .root { --c: var(--root); } .tld { --c: var(--tld); } .auth { --c: var(--auth); }
+  .hit { --c: var(--hit); } .miss { --c: var(--muted); }
+  @keyframes arrive { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 999px; font: 600 .74rem var(--mono);
+    border: 1px solid var(--border); background: var(--bg-soft); color: var(--ink);
+  }
+  .b-ok { border-color: rgba(52, 211, 153, .4); color: var(--ok); background: rgba(52, 211, 153, .1); }
+  .b-warn { border-color: rgba(245, 158, 11, .4); color: var(--warn); background: rgba(245, 158, 11, .1); }
+  .b-bad { border-color: rgba(244, 63, 94, .4); color: var(--bad); background: rgba(244, 63, 94, .1); }
+  .b-info { border-color: rgba(34, 211, 238, .4); color: var(--accent-2); background: rgba(34, 211, 238, .1); }
+
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  th { text-align: left; font-weight: 600; color: var(--muted); padding: 8px 10px 8px 0; border-bottom: 1px solid var(--border); font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; }
+  td { padding: 9px 10px 9px 0; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  td.mono { font-family: var(--mono); word-break: break-all; }
+  td.n, th.n { text-align: right; white-space: nowrap; }
+
+  .copy-btn {
+    padding: 3px 8px; font-size: .75rem; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--bg-soft); color: var(--muted); cursor: pointer;
+  }
+  .copy-btn:hover { color: var(--ink); border-color: var(--accent); }
+
+  .error-box {
+    border-left: 4px solid var(--bad); background: rgba(244, 63, 94, .09);
+    border-radius: 8px; padding: 12px 14px; margin-top: 12px;
+  }
+  .trace-box {
+    background: #0F172A; color: #E2E8F0; border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px; font: .82rem/1.55 var(--mono); max-height: 240px; overflow: auto; white-space: pre-wrap;
+  }
+
+  .ttl-bar { width: 72px; height: 6px; background: var(--bg-soft); border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; margin-left: 6px; }
+  .ttl-fill { height: 100%; background: linear-gradient(90deg, var(--accent-2), var(--ok)); }
+
+  .all-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-top: 12px; }
+  .mini-card { background: var(--bg-elev); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .mini-card h4 { margin: 0 0 8px; display: flex; justify-content: space-between; align-items: center; font: 700 .92rem var(--mono); }
+
+  /* Charts */
+  .charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin: 16px 0; }
+  .chart-card { background: var(--bg-elev); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+  .chart-card h3 { margin: 0 0 10px; font-size: .92rem; color: var(--muted); }
+  .bar-row { margin-bottom: 10px; }
+  .bar-meta { display: flex; justify-content: space-between; font-size: .82rem; margin-bottom: 4px; }
+  .bar-track { height: 10px; border-radius: 999px; background: var(--bg-soft); overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width .4s ease; }
+
+  /* History list */
+  .hist-list { list-style: none; margin: 0; padding: 0; }
+  .hist-list li {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 8px 0; border-bottom: 1px solid var(--border); font-size: .86rem;
+  }
+  .hist-list li:last-child { border-bottom: 0; }
+
+  /* Syllabus matrix */
+  .oop-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
+  .unit-card { background: var(--bg-elev); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+  .unit-card h3 { margin: 0 0 8px; font-size: .96rem; color: var(--accent-2); }
+  .unit-card ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: .86rem; }
+  .unit-card li { margin-bottom: 5px; }
+  .unit-card code { color: var(--ink); font-family: var(--mono); background: var(--bg-soft); padding: 1px 5px; border-radius: 4px; }
+
+  .toast {
+    position: fixed; right: 20px; bottom: 20px; background: var(--bg-elev); color: var(--ink);
+    border: 1px solid var(--accent); padding: 10px 14px; border-radius: 10px; box-shadow: var(--shadow);
+    font-size: .86rem; opacity: 0; transform: translateY(10px); pointer-events: none; transition: .2s;
+  }
+  .toast.show { opacity: 1; transform: none; }
+
+  .empty { color: var(--muted); font-size: .9rem; margin: 6px 0; }
+  @media (max-width: 1020px) {
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-main { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (prefers-reduced-motion: reduce) { .stop { animation: none; opacity: 1; } }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">DNS</div>
+      <div>
+        <h1>DNS Resolution System</h1>
+        <div class="sub">Real-Time Iterative Resolver &bull; RFC 1035 UDP/TCP &bull; C++ OOP Architecture</div>
+      </div>
+    </div>
+    <div class="controls">
+      <span class="pill"><span id="connDot" class="dot"></span><span id="connTxt">Connected</span></span>
+      <label class="pill">Policy
+        <select id="policySel" class="ctrl-select" style="border:0;background:transparent;padding:0 4px;">
+          <option value="strict">Strict TTL</option>
+          <option value="stale">Serve Stale (RFC 8767)</option>
+          <option value="prefetch">Prefetch (10%)</option>
+          <option value="balanced">Balanced Adaptive</option>
+        </select>
+      </label>
+      <label class="pill" style="cursor:pointer;">
+        <input id="failClosedChk" type="checkbox" checked> Fail-Closed Security
+      </label>
+      <button id="themeBtn" class="btn" type="button">Dark Mode</button>
+    </div>
+  </header>
+
+  <section class="kpis">
+    <div class="kpi">
+      <div>
+        <div class="lbl">Cache Hit Ratio</div>
+        <div id="kpiRatio" class="val">0%</div>
+        <div id="kpiHitsMiss" class="hint-s">0 hits / 0 misses</div>
+      </div>
+      <svg class="ring" viewBox="0 0 36 36">
+        <circle cx="18" cy="18" r="15" fill="none" stroke="var(--border)" stroke-width="3.5"></circle>
+        <circle id="ringArc" cx="18" cy="18" r="15" fill="none" stroke="var(--accent-2)" stroke-width="3.5"
+                stroke-dasharray="94.25" stroke-dashoffset="94.25" stroke-linecap="round"></circle>
+      </svg>
+    </div>
+    <div class="kpi">
+      <div>
+        <div class="lbl">Upstream Queries</div>
+        <div id="kpiUpstream" class="val">0</div>
+        <div id="kpiCorrob" class="hint-s">0 corroborations</div>
+      </div>
+    </div>
+    <div class="kpi">
+      <div>
+        <div class="lbl">Cached Entries</div>
+        <div id="kpiEntries" class="val">0</div>
+        <div id="kpiDeleg" class="hint-s">0 zone delegations</div>
+      </div>
+    </div>
+    <div class="kpi">
+      <div>
+        <div class="lbl">Security Guard</div>
+        <div id="kpiSec" class="val">0</div>
+        <div id="kpiSecSub" class="hint-s">0 forged / 0 untrusted</div>
+      </div>
+    </div>
+    <div class="kpi">
+      <div>
+        <div class="lbl">Disk Audit Log</div>
+        <div id="kpiPersist" class="val">0</div>
+        <div id="kpiBytes" class="hint-s">0 B logged</div>
+      </div>
+    </div>
+  </section>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="resolver">Live Resolver</button>
+    <button class="tab" data-tab="cache">Cache &amp; Delegations</button>
+    <button class="tab" data-tab="lab">Policy Lab &amp; Charts</button>
+    <button class="tab" data-tab="files">File Logs &amp; Export</button>
+    <button class="tab" data-tab="oop">OOP Syllabus &amp; Metrics</button>
+  </nav>
+
+  <!-- TAB 1: LIVE RESOLVER -->
+  <section id="tab-resolver" class="panel active">
+    <div class="grid-main">
+      <div>
+        <div class="card">
+          <form id="ask" class="ask">
+            <input id="domain" placeholder="Enter website name (e.g. www.google.com, vit.edu, github.com)" autocomplete="off" spellcheck="false" autofocus>
+            <select id="type">
+              <option>A</option><option>AAAA</option><option>CNAME</option>
+              <option>MX</option><option>NS</option><option>TXT</option><option>PTR</option>
+            </select>
+            <button id="go" class="btn btn-primary" type="submit">Resolve</button>
+            <button id="inspectAll" class="btn btn-accent2" type="button">Inspect All Types</button>
+            <button id="reverseBtn" class="btn" type="button" title="Enter an IPv4 address such as 8.8.8.8">Reverse (IP &rarr; name)</button>
+          </form>
+          <div class="chips">
+            <span class="lbl">Quick test:</span>
+            <button class="chip" type="button" data-d="www.google.com">www.google.com</button>
+            <button class="chip" type="button" data-d="vit.edu">vit.edu</button>
+            <button class="chip" type="button" data-d="vit.edu.in">vit.edu.in</button>
+            <button class="chip" type="button" data-d="github.com">github.com</button>
+            <button class="chip" type="button" data-d="wikipedia.org">wikipedia.org</button>
+            <button class="chip" type="button" data-d="cloudflare.com">cloudflare.com</button>
+            <button class="chip" type="button" data-d="openai.com">openai.com</button>
+          </div>
+        </div>
+
+        <div id="out" class="card" aria-live="polite">
+          <p class="empty">Enter any real domain above to trace its live iterative resolution from IANA Root Servers &rarr; TLD Servers &rarr; Authoritative Name Servers.</p>
+        </div>
+      </div>
+
+      <aside>
+        <div class="card">
+          <div class="card-title">
+            <span>Recent Queries</span>
+            <button id="clearSideBtn" class="btn" style="padding:4px 9px;font-size:.78rem;" type="button">Clear Cache</button>
+          </div>
+          <ol id="sideLog" class="hist-list"><li class="empty">No lookups yet.</li></ol>
+        </div>
+        <div class="card">
+          <div class="card-title"><span>Live Cache Snapshot</span></div>
+          <div id="sideCache"><p class="empty">Cache is empty.</p></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- TAB 2: CACHE & DELEGATIONS -->
+  <section id="tab-cache" class="panel">
+    <div class="card">
+      <div class="card-title">
+        <span>DNS Record Cache</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <input id="cacheFilter" class="ctrl-select" placeholder="Filter domain..." style="cursor:text;">
+          <a class="btn" href="/api/export?target=cache&format=csv">Export CSV</a>
+          <a class="btn" href="/api/export?target=cache&format=json">Export JSON</a>
+          <button id="clearCacheBtn" class="btn" type="button">Clear Cache</button>
+        </div>
+      </div>
+      <div id="fullCache"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Delegation Cache &amp; Quorum Trust</span>
+        <span class="badge b-info">Blast-Radius Corroboration</span>
+      </div>
+      <p class="empty" style="margin-bottom:10px;">Saved NS delegations allow future queries to skip Root/TLD stages while enforcing trust quorums.</p>
+      <div id="delegationsBox"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: POLICY LAB -->
+  <section id="tab-lab" class="panel">
+    <div class="card">
+      <div class="card-title"><span>Cache Policy Comparison Lab (Polymorphic Strategy Replay)</span></div>
+      <p class="empty" style="margin-bottom:12px;">Replays identical Zipf-distributed traffic across all 4 C++ <code>CachePolicy</code> subclasses using real DNS queries.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;">
+        <label>Queries <input id="labQueries" class="ctrl-select" type="number" min="20" max="500" value="80" style="width:90px;"></label>
+        <label class="pill" style="cursor:pointer;"><input id="labOutage" type="checkbox"> Simulate mid-run outage (55%-70%)</label>
+        <button id="labGo" class="btn btn-primary" type="button">Run Policy Lab</button>
+      </div>
+      <div id="labOut" aria-live="polite" style="margin-top:16px;"></div>
+    </div>
+  </section>
+
+  <!-- TAB 4: FILE LOGS & EXPORT -->
+  <section id="tab-files" class="panel">
+    <div class="card">
+      <div class="card-title">
+        <span>Persistent Query Log (C++ FileManager: <code>fstream</code> / <code>seekg</code> / <code>tellg</code>)</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="refreshFileBtn" class="btn" type="button">Reload from Disk</button>
+          <a class="btn" href="/api/export?target=history&format=csv">Export History CSV</a>
+          <a class="btn" href="/api/export?target=history&format=json">Export History JSON</a>
+          <button id="clearFileBtn" class="btn" type="button">Truncate Log File</button>
+        </div>
+      </div>
+      <div id="fileMeta" class="empty" style="margin-bottom:10px;">Loading disk file metadata...</div>
+      <div id="fileTable"></div>
+    </div>
+  </section>
+
+  <!-- TAB 5: OOP SYLLABUS & METRICS -->
+  <section id="tab-oop" class="panel">
+    <div class="card">
+      <div class="card-title">
+        <span>Live C++ Runtime Object Telemetry</span>
+        <span class="badge b-ok">Static Members &amp; RTTI</span>
+      </div>
+      <div id="oopLive" class="kpis" style="margin-bottom:0;"></div>
+    </div>
+
+    <div class="oop-grid">
+      <div class="unit-card">
+        <h3>Unit 1: OOP Fundamentals</h3>
+        <ul>
+          <li><strong>Encapsulation &amp; Information Hiding:</strong> Private states in <code>DNSResolver</code>, <code>DNSCache</code>, <code>DelegationCache</code>, <code>DNSRecord</code>.</li>
+          <li><strong>Abstraction:</strong> <code>DNSServer</code>, <code>CachePolicy</code>, <code>TimeSource</code>, <code>Interfaces.h</code>.</li>
+          <li><strong>Dynamic Binding &amp; Message Passing:</strong> Virtual dispatch on <code>server-&gt;query()</code>, <code>policy-&gt;staleWindow()</code>, <code>clock-&gt;now()</code>.</li>
+        </ul>
+      </div>
+      <div class="unit-card">
+        <h3>Unit 2: Classes &amp; Objects</h3>
+        <ul>
+          <li><strong>Access Modifiers &amp; <code>this</code>:</strong> <code>public/private/protected</code>; <code>this-&gt;</code> chaining in <code>DNSRecord</code> &amp; <code>RingBuffer::operator=</code>.</li>
+          <li><strong>Method Overloading:</strong> <code>DNSResolver::resolve()</code> (3 overloads), <code>DNSCache::insert()</code>, <code>DNSRecord::print()</code>.</li>
+          <li><strong>Array of Objects &amp; <code>new</code>/<code>delete</code>:</strong> <code>rootPool[13]</code> in <code>RootServer.cpp</code>; <code>new T[]</code>/<code>delete[]</code> in <code>RingBuffer</code>.</li>
+          <li><strong>Static, Friend &amp; Forward Decl:</strong> Static counters in <code>DNSRecord</code> &amp; <code>DNSServer</code>; <code>friend printResolverDiagnostics</code>; forward decls in <code>DNSResolver.h</code> &amp; <code>Interfaces.h</code>.</li>
+        </ul>
+      </div>
+      <div class="unit-card">
+        <h3>Unit 3: Constructors &amp; Destructors</h3>
+        <ul>
+          <li><strong>Types &amp; Overloading:</strong> Default, Parameterized, and Copy constructors (<code>DNSRecord</code>, <code>RingBuffer</code>, <code>DNSResolver</code>).</li>
+          <li><strong>Default Arguments:</strong> <code>DNSRecord(...)</code>, <code>RingBuffer(size_t = 64)</code>, <code>WebServer(..., int port = 8080)</code>.</li>
+          <li><strong>Destructors &amp; RAII:</strong> Virtual destructors, <code>~Socket()</code>, <code>~RingBuffer()</code>, <code>~DNSRecord()</code>.</li>
+        </ul>
+      </div>
+      <div class="unit-card">
+        <h3>Unit 4: Inheritance &amp; Polymorphism</h3>
+        <ul>
+          <li><strong>Single &amp; Hierarchical:</strong> <code>DNSServer</code> &rarr; <code>RootServer</code> / <code>TLDServer</code> / <code>AuthoritativeServer</code>; <code>CachePolicy</code> hierarchy.</li>
+          <li><strong>Multilevel Inheritance:</strong> <code>runtime_error</code> &rarr; <code>DNSException</code> &rarr; <code>NetworkException</code> &rarr; <code>TimeoutException</code>.</li>
+          <li><strong>Multiple Inheritance:</strong> <code>DNSRecord : public IPrintable, public ISerializable</code>.</li>
+          <li><strong>Operator Overloading &amp; Derived Ctors:</strong> <code>==</code>, <code>&lt;&lt;</code>; explicit <code>: DNSServer(...)</code> in derived classes.</li>
+        </ul>
+      </div>
+      <div class="unit-card">
+        <h3>Unit 5: File Handling</h3>
+        <ul>
+          <li><strong>File Streams &amp; Modes:</strong> <code>ofstream (ios::out|ios::app)</code>, <code>ios::trunc</code>, <code>fstream (ios::in|ios::out|ios::binary)</code>, <code>ifstream (ios::ate)</code>.</li>
+          <li><strong>File Pointers:</strong> <code>seekg</code>, <code>tellg</code>, <code>seekp</code>, <code>ios::end</code>, <code>ios::beg</code> in <code>FileManager.cpp</code>.</li>
+          <li><strong>Error Handling:</strong> Checks <code>is_open()</code>, <code>fail()</code>, <code>bad()</code>, <code>eof()</code>, throws <code>FileIOException</code>.</li>
+        </ul>
+      </div>
+      <div class="unit-card">
+        <h3>Unit 6: Exceptions, Generics &amp; SOLID</h3>
+        <ul>
+          <li><strong>Exception Handling:</strong> Multiple <code>catch</code> blocks, nested <code>try-catch</code> in <code>FileManager</code>, <code>FileIOException</code>.</li>
+          <li><strong>Generics:</strong> Function templates (<code>toStr&lt;T&gt;</code>, <code>clampValue&lt;T&gt;</code>) &amp; Class templates (<code>RingBuffer&lt;T&gt;</code>, <code>StatsAccumulator&lt;T&gt;</code>).</li>
+          <li><strong>SOLID:</strong> SRP (<code>FileManager</code>, <code>IResolutionObserver</code>), OCP (4 polymorphic <code>CachePolicy</code> classes), LSP, ISP (<code>Interfaces.h</code>), DIP (<code>IDNSTransport</code>, <code>TimeSource</code>).</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast._tm);
+  toast._tm = setTimeout(() => t.classList.remove('show'), 2200);
+}
+async function api(url, opts) {
+  const res = await fetch(url, opts);
+  return res.json();
+}
+
+let cacheRows = [];
+let lastStats = null;
+
+// Theme toggle (Professional Light palette by default)
+$('#themeBtn').addEventListener('click', () => {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
+  $('#themeBtn').textContent = isDark ? 'Dark Mode' : 'Light Mode';
+});
+
+// Tabs
+$$('.tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    $$('.tab').forEach(b => b.classList.remove('active'));
+    $$('.panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    $('#tab-' + btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'files') loadFileHistory();
+    if (btn.dataset.tab === 'cache') refreshSide();
+  });
+});
+
+// Preset chips
+$$('.chip').forEach(c => {
+  c.addEventListener('click', () => {
+    $('#domain').value = c.dataset.d;
+    $('#ask').dispatchEvent(new Event('submit'));
+  });
+});
+
+// Policy & Fail-Closed live switches
+$('#policySel').addEventListener('change', async () => {
+  const key = $('#policySel').value;
+  const r = await api('/api/policy?key=' + encodeURIComponent(key), { method: 'POST' });
+  toast('Policy switched to ' + r.policy);
+  refreshSide();
+});
+
+$('#failClosedChk').addEventListener('change', async () => {
+  const val = $('#failClosedChk').checked ? '1' : '0';
+  const r = await api('/api/policy?failClosed=' + val, { method: 'POST' });
+  toast('Fail-Closed Security: ' + (r.failClosed ? 'ON' : 'OFF'));
+});
+
+function buildSvgHierarchy(d) {
+  const wrap = el('div', 'viz-wrap');
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 780 155');
+
+  const mainHops = d.hops.filter(h => !h.corroboration && h.depth === 0);
+  const nodes = [{ title: 'Client', sub: d.domain, color: '#2563EB' }];
+
+  if (d.cache === 'HIT' || d.cache === 'STALE') {
+    nodes.push({ title: 'Cache ' + d.cache, sub: 'Local Memory', color: '#D97706' });
+  } else {
+    nodes.push({ title: d.shortcut ? 'Delegation Skip' : 'Cache MISS', sub: d.shortcut ? 'Zone: ' + d.shortcut : 'Start Iterative', color: '#64748B' });
+    mainHops.forEach(h => {
+      const col = h.role.includes('Root') ? '#2563EB' : h.role.includes('TLD') ? '#0EA5E9' : '#E11D48';
+      nodes.push({ title: h.role.replace(' Server', ''), sub: h.ip, color: col, ev: h.evidence });
+    });
+  }
+  nodes.push({ title: d.ok ? 'Answer' : 'Failed', sub: d.ok ? d.records.length + ' record(s)' : 'Error', color: d.ok ? '#059669' : '#DC2626' });
+
+  const step = 740 / Math.max(nodes.length, 2);
+  nodes.forEach((n, idx) => {
+    const cx = 40 + idx * step + step * 0.4;
+    const cy = 68;
+    if (idx > 0) {
+      const prevX = 40 + (idx - 1) * step + step * 0.4;
+      const line = document.createElementNS(ns, 'line');
+      line.setAttribute('x1', prevX + 48); line.setAttribute('y1', cy);
+      line.setAttribute('x2', cx - 48); line.setAttribute('y2', cy);
+      line.setAttribute('stroke', '#94A3B8'); line.setAttribute('stroke-width', '2.5');
+      line.setAttribute('stroke-dasharray', d.shortcut && idx === 2 ? '5,4' : '');
+      svg.appendChild(line);
+    }
+
+    const rect = document.createElementNS(ns, 'rect');
+    rect.setAttribute('x', cx - 50); rect.setAttribute('y', cy - 28);
+    rect.setAttribute('width', 100); rect.setAttribute('height', 56);
+    rect.setAttribute('rx', 10);
+    rect.setAttribute('fill', 'var(--bg-soft)');
+    rect.setAttribute('stroke', n.color); rect.setAttribute('stroke-width', '2');
+    svg.appendChild(rect);
+
+    const t1 = document.createElementNS(ns, 'text');
+    t1.setAttribute('x', cx); t1.setAttribute('y', cy - 6);
+    t1.setAttribute('text-anchor', 'middle'); t1.setAttribute('fill', n.color);
+    t1.setAttribute('font-size', '12'); t1.setAttribute('font-weight', '700');
+    t1.textContent = n.title;
+    svg.appendChild(t1);
+
+    const t2 = document.createElementNS(ns, 'text');
+    t2.setAttribute('x', cx); t2.setAttribute('y', cy + 13);
+    t2.setAttribute('text-anchor', 'middle'); t2.setAttribute('fill', 'var(--ink)');
+    t2.setAttribute('font-size', '10.5'); t2.setAttribute('font-family', 'monospace');
+    t2.textContent = n.sub.length > 16 ? n.sub.slice(0, 15) + '..' : n.sub;
+    svg.appendChild(t2);
+
+    if (n.ev) {
+      const t3 = document.createElementNS(ns, 'text');
+      t3.setAttribute('x', cx); t3.setAttribute('y', cy + 44);
+      t3.setAttribute('text-anchor', 'middle'); t3.setAttribute('fill', '#059669');
+      t3.setAttribute('font-size', '9.5'); t3.setAttribute('font-family', 'monospace');
+      t3.textContent = n.ev;
+      svg.appendChild(t3);
+    }
+  });
+
+  const corrobCount = d.hops.filter(h => h.corroboration).length;
+  const sideCount = d.hops.filter(h => !h.corroboration && h.depth > 0).length;
+  if (corrobCount || sideCount) {
+    const info = document.createElementNS(ns, 'text');
+    info.setAttribute('x', 14); info.setAttribute('y', 145);
+    info.setAttribute('fill', '#9aa7cc'); info.setAttribute('font-size', '11');
+    info.textContent = `Security & Side Lookups: ${corrobCount} corroboration probe(s), ${sideCount} out-of-bailiwick / CNAME hop(s)`;
+    svg.appendChild(info);
+  }
+
+  wrap.appendChild(svg);
+  return wrap;
+}
+
+const STAGES = {
+  'Root Server': ['root', 'Root server'],
+  'TLD Server': ['tld', 'TLD server'],
+  'Authoritative Server': ['auth', 'Authoritative server']
+};
+
+function stop(i, kind, title, detail, note, side, badgeTxt) {
+  const s = el('div', 'stop ' + kind + (side ? ' side' : ''));
+  s.style.setProperty('--i', i);
+  const r = el('div', 'role', title);
+  if (badgeTxt) {
+    const bCls = badgeTxt.includes('CONFIRMED') || badgeTxt.includes('agrees') ? 'b-ok'
+               : badgeTxt.includes('PROVISIONAL') ? 'b-warn'
+               : badgeTxt.includes('CONFLICT') || badgeTxt.includes('rejected') ? 'b-bad' : 'b-info';
+    r.appendChild(el('span', 'badge ' + bCls, badgeTxt));
+  }
+  s.appendChild(r);
+  if (detail) s.appendChild(el('div', 'srv', detail));
+  if (note) s.appendChild(el('div', 'note', note));
+  return s;
+}
+
+function render(d) {
+  const out = $('#out');
+  out.textContent = '';
+
+  const hdr = el('div', 'card-title');
+  hdr.appendChild(el('span', '', d.domain + ' (' + d.type + ')'));
+  const badges = el('div', '');
+  badges.style.display = 'flex'; badges.style.gap = '8px'; badges.style.flexWrap = 'wrap';
+  badges.appendChild(el('span', 'badge ' + (d.cache === 'HIT' ? 'b-ok' : d.cache === 'STALE' ? 'b-warn' : 'b-info'), 'CACHE: ' + d.cache));
+  if (d.trust) badges.appendChild(el('span', 'badge ' + (d.trust === 'CONTESTED' ? 'b-bad' : d.trust === 'PROVISIONAL' ? 'b-warn' : 'b-ok'), 'TRUST: ' + d.trust));
+  badges.appendChild(el('span', 'badge', d.ms + ' ms'));
+  hdr.appendChild(badges);
+  out.appendChild(hdr);
+
+  out.appendChild(buildSvgHierarchy(d));
+
+  // Hop timeline
+  const track = el('div', 'track');
+  let i = 0;
+  if (d.cache === 'HIT') track.appendChild(stop(i++, 'hit', 'DNS Cache', '', 'Found a saved answer in memory; zero upstream packets sent.'));
+  else if (d.cache === 'STALE') track.appendChild(stop(i++, 'hit', 'DNS Cache (Serve Stale)', '', 'Upstream unreachable; served expired record within stale window (RFC 8767).'));
+  else if (d.hops.length) {
+    track.appendChild(stop(i++, 'miss', 'DNS Cache', '', d.shortcut
+      ? 'Cache miss, but saved NS delegation for "' + d.shortcut + '" skipped upper stages.'
+      : 'Cache miss; querying live DNS hierarchy.'));
+  }
+
+  let prevDepth = 0;
+  d.hops.forEach((h, n) => {
+    if (h.corroboration) {
+      const what = h.evidence.includes('agrees') ? 'Corroborated identical referral.'
+                 : h.evidence.includes('CONFLICT') ? 'CONFLICTING referral detected!'
+                 : 'Reply status: ' + h.evidence;
+      track.appendChild(stop(i++, 'miss', 'Cross-check Probe', h.name + '  ' + h.ip, what, true, h.evidence));
+      return;
+    }
+    const st = STAGES[h.role] || ['auth', h.role];
+    const nextNonCorrob = d.hops.slice(n + 1).find(x => !x.corroboration);
+    const endsSideLookup = h.depth > 0 && (!nextNonCorrob || nextNonCorrob.depth < h.depth);
+    const lastMain = n === d.hops.length - 1 || (!nextNonCorrob && h.depth === 0);
+
+    if (h.depth > prevDepth) {
+      const p = el('p', 'sidenote', 'Side lookup (out-of-bailiwick NS or CNAME alias)');
+      p.style.setProperty('--i', i);
+      track.appendChild(p);
+    }
+    prevDepth = h.depth;
+
+    let note;
+    if (endsSideLookup) note = 'Returned side-lookup record needed to continue main path.';
+    else if (lastMain) note = d.ok ? 'Returned authoritative DNS answer.' : 'Did not return an answer.';
+    else note = 'Issued referral to next DNS stage.';
+    track.appendChild(stop(i++, st[0], st[1], h.name + '  ' + h.ip, note, h.depth > 0, h.evidence || ''));
+  });
+  if (track.children.length) out.appendChild(track);
+
+  if (!d.ok) {
+    const e = el('div', 'error-box');
+    e.appendChild(el('strong', '', 'Could not resolve ' + (d.domain || 'domain')));
+    let why = d.error;
+    if (/no server responded/.test(d.error)) why += ' (Ensure UDP/TCP port 53 is allowed on your network.)';
+    e.appendChild(el('div', '', why));
+    out.appendChild(e);
+  } else {
+    const t = el('table');
+    const head = el('tr');
+    ['Name', 'Type', 'Value', 'TTL', ''].forEach(h => head.appendChild(el('th', '', h)));
+    t.appendChild(head);
+    d.records.forEach(r => {
+      const tr = el('tr');
+      tr.appendChild(el('td', 'mono', r.name));
+      tr.appendChild(el('td', '', r.type));
+      tr.appendChild(el('td', 'mono', r.value));
+      const ttlCell = el('td', 'live-ttl', r.ttl + 's');
+      ttlCell.dataset.ttl = r.ttl;
+      ttlCell.dataset.t0 = Date.now();
+      tr.appendChild(ttlCell);
+      const act = el('td', '');
+      const cp = el('button', 'copy-btn', 'Copy');
+      cp.type = 'button';
+      cp.addEventListener('click', () => { navigator.clipboard?.writeText(r.value); toast('Copied: ' + r.value); });
+      act.appendChild(cp);
+      tr.appendChild(act);
+      t.appendChild(tr);
+    });
+    out.appendChild(t);
+
+    if (['A', 'AAAA', 'CNAME'].includes(d.type)) {
+      const bar = el('div', '');
+      bar.style.marginTop = '12px'; bar.style.display = 'flex'; bar.style.gap = '10px'; bar.style.alignItems = 'center';
+      const a = el('a', 'btn btn-primary', 'Open https://' + d.domain);
+      a.href = 'https://' + d.domain; a.target = '_blank'; a.rel = 'noopener'; a.style.textDecoration = 'none';
+      bar.appendChild(a);
+      out.appendChild(bar);
+    }
+  }
+
+  if (d.trace && d.trace.length) {
+    const det = el('details', '');
+    det.style.marginTop = '14px';
+    const sum = el('summary', '', 'Raw C++ Iterative Resolver Trace (' + d.trace.length + ' lines)');
+    sum.style.cursor = 'pointer'; sum.style.color = 'var(--muted)'; sum.style.fontSize = '.86rem';
+    det.appendChild(sum);
+    const pre = el('pre', 'trace-box', d.trace.join('\n'));
+    det.appendChild(pre);
+    out.appendChild(det);
+  }
+}
+
+function renderAllTypes(data) {
+  const out = $('#out');
+  out.textContent = '';
+  const hdr = el('div', 'card-title');
+  hdr.appendChild(el('span', '', 'Full DNS Inspector: ' + data.domain));
+  hdr.appendChild(el('span', 'badge b-info', 'Total: ' + data.totalMs + ' ms'));
+  out.appendChild(hdr);
+
+  const grid = el('div', 'all-grid');
+  data.results.forEach(r => {
+    const c = el('div', 'mini-card');
+    const h = el('h4', '');
+    h.appendChild(el('span', '', r.type + ' Records'));
+    h.appendChild(el('span', 'badge ' + (r.ok ? 'b-ok' : 'b-warn'), r.ok ? r.records.length + ' found (' + r.cache + ')' : 'None'));
+    c.appendChild(h);
+    if (!r.ok) {
+      c.appendChild(el('p', 'empty', r.error));
+    } else {
+      r.records.forEach(rec => {
+        const row = el('div', '');
+        row.style.padding = '5px 0'; row.style.borderBottom = '1px solid var(--border)';
+        row.style.fontSize = '.83rem'; row.style.fontFamily = 'var(--mono)'; row.style.wordBreak = 'break-all';
+        row.textContent = rec.value + '  (' + rec.ttl + 's)';
+        c.appendChild(row);
+      });
+    }
+    grid.appendChild(c);
+  });
+  out.appendChild(grid);
+}
+
+function drawCacheViews() {
+  cacheRows = cacheRows.filter(r => r.remaining > 0);
+  const side = $('#sideCache');
+  side.textContent = '';
+  if (!cacheRows.length) side.appendChild(el('p', 'empty', 'Cache is empty.'));
+  else {
+    const t = el('table');
+    cacheRows.slice(0, 7).forEach(r => {
+      const tr = el('tr');
+      tr.appendChild(el('td', 'mono', r.domain));
+      tr.appendChild(el('td', '', r.type));
+      tr.appendChild(el('td', 'n', r.remaining + 's'));
+      t.appendChild(tr);
+    });
+    side.appendChild(t);
+  }
+
+  const full = $('#fullCache');
+  if (!full) return;
+  full.textContent = '';
+  const q = ($('#cacheFilter')?.value || '').trim().toLowerCase();
+  const filtered = q ? cacheRows.filter(r => r.domain.toLowerCase().includes(q) || (r.preview || '').toLowerCase().includes(q)) : cacheRows;
+  if (!filtered.length) { full.appendChild(el('p', 'empty', 'No matching cached entries.')); return; }
+
+  const t = el('table');
+  const head = el('tr');
+  ['Domain', 'Type', 'Value / Status', 'Count', 'Remaining TTL'].forEach(h => head.appendChild(el('th', '', h)));
+  t.appendChild(head);
+  filtered.forEach(r => {
+    const tr = el('tr');
+    tr.appendChild(el('td', 'mono', r.domain));
+    tr.appendChild(el('td', '', r.type));
+    tr.appendChild(el('td', 'mono', r.negative ? 'NEGATIVE: ' + r.preview : (r.preview || '-')));
+    tr.appendChild(el('td', '', String(r.records)));
+    const ttlTd = el('td', '', r.remaining + 's');
+    const bar = el('span', 'ttl-bar');
+    const fill = el('span', 'ttl-fill');
+    fill.style.width = Math.min(100, Math.max(2, Math.round(100 * r.remaining / (r.total || r.remaining || 1)))) + '%';
+    bar.appendChild(fill);
+    ttlTd.appendChild(bar);
+    tr.appendChild(ttlTd);
+    t.appendChild(tr);
+  });
+  full.appendChild(t);
+}
+
+function drawDelegations(list) {
+  const box = $('#delegationsBox');
+  box.textContent = '';
+  if (!list.length) { box.appendChild(el('p', 'empty', 'No zone delegations cached yet. Resolve any website first.')); return; }
+  const t = el('table');
+  const head = el('tr');
+  ['Zone', 'Trust', 'TTL Left', 'Authoritative / TLD Name Servers'].forEach(h => head.appendChild(el('th', '', h)));
+  t.appendChild(head);
+  list.forEach(d => {
+    const tr = el('tr');
+    tr.appendChild(el('td', 'mono', d.zone));
+    const cls = d.trust === 'CONFIRMED' ? 'b-ok' : d.trust === 'PROVISIONAL' ? 'b-warn' : 'b-bad';
+    const btd = el('td', ''); btd.appendChild(el('span', 'badge ' + cls, d.trust)); tr.appendChild(btd);
+    tr.appendChild(el('td', '', d.remaining + 's'));
+    tr.appendChild(el('td', 'mono', d.servers.slice(0, 4).join(', ') + (d.servers.length > 4 ? ' +' + (d.servers.length - 4) + ' more' : '')));
+    t.appendChild(tr);
+  });
+  box.appendChild(t);
+}
+
+async function refreshSide() {
+  try {
+    const [s, c, d] = await Promise.all([api('/api/stats'), api('/api/cache'), api('/api/delegations')]);
+    lastStats = s;
+    cacheRows = c;
+    $('#connDot').classList.remove('off');
+    $('#connTxt').textContent = 'Connected';
+
+    $('#policySel').value = s.policyKey || 'strict';
+    $('#failClosedChk').checked = !!s.failClosed;
+
+    $('#kpiRatio').textContent = s.ratio + '%';
+    $('#kpiHitsMiss').textContent = s.hits + ' hits / ' + s.misses + ' misses';
+    const circ = 94.25;
+    $('#ringArc').style.strokeDashoffset = circ - (circ * Math.min(100, s.ratio) / 100);
+    $('#kpiUpstream').textContent = s.upstream;
+    $('#kpiCorrob').textContent = s.corroborations + ' corroborations';
+    $('#kpiEntries').textContent = s.entries;
+    $('#kpiDeleg').textContent = s.delegations + ' zone delegations';
+    $('#kpiSec').textContent = s.forged + s.untrusted;
+    $('#kpiSecSub').textContent = s.forged + ' forged / ' + s.untrusted + ' untrusted';
+
+    if (s.oop) {
+      $('#kpiPersist').textContent = s.oop.persistentCounter;
+      $('#kpiBytes').textContent = s.oop.logBytes + ' B in log file';
+      const oopBox = $('#oopLive');
+      oopBox.textContent = '';
+      [
+        ['Active DNSRecord Objects', s.oop.recordActive, 'Live in memory'],
+        ['Total DNSRecord Created', s.oop.recordTotal, 'Static counter'],
+        ['DNSServer Queries Total', s.oop.serverQueries, 'UDP/TCP static count'],
+        ['Active Strategy Policy', s.policyKey.toUpperCase(), s.policy],
+        ['Binary Counter (seekp)', s.oop.persistentCounter, 'dns_stats.bin']
+      ].forEach(([l, v, sub]) => {
+        const k = el('div', 'kpi');
+        const inner = el('div', '');
+        inner.appendChild(el('div', 'lbl', l));
+        inner.appendChild(el('div', 'val', String(v)));
+        inner.appendChild(el('div', 'hint-s', sub));
+        k.appendChild(inner);
+        oopBox.appendChild(k);
+      });
+    }
+
+    const ol = $('#sideLog');
+    ol.textContent = '';
+    if (!s.log.length) ol.appendChild(el('li', 'empty', 'No lookups yet.'));
+    else s.log.slice(-8).reverse().forEach(q => {
+      const li = el('li');
+      li.appendChild(el('span', 'mono', q.domain + ' [' + q.type + ']'));
+      li.appendChild(el('span', 'badge ' + (q.status === 'HIT' ? 'b-ok' : q.status === 'FAILED' ? 'b-bad' : 'b-info'), q.status + ' ' + q.ms + 'ms'));
+      ol.appendChild(li);
+    });
+
+    drawCacheViews();
+    drawDelegations(d);
+  } catch (err) {
+    $('#connDot').classList.add('off');
+    $('#connTxt').textContent = 'Offline';
+  }
+}
+
+$('#ask').addEventListener('submit', async e => {
+  e.preventDefault();
+  const domain = $('#domain').value.trim();
+  if (!domain) { $('#domain').focus(); return; }
+  const go = $('#go');
+  go.disabled = true;
+  $('#out').replaceChildren(el('p', 'empty', 'Querying live DNS hierarchy for ' + domain + '...'));
+  try {
+    render(await api('/api/resolve?domain=' + encodeURIComponent(domain) + '&type=' + $('#type').value));
+    await refreshSide();
+  } catch (err) {
+    const box = el('div', 'error-box');
+    box.appendChild(el('strong', '', 'Cannot reach dns.exe web server'));
+    box.appendChild(el('div', '', 'Ensure dns.exe is running with Web UI enabled (option 5).'));
+    $('#out').replaceChildren(box);
+  } finally {
+    go.disabled = false;
+  }
+});
+
+$('#inspectAll').addEventListener('click', async () => {
+  const domain = $('#domain').value.trim();
+  if (!domain) { $('#domain').focus(); return; }
+  const btn = $('#inspectAll');
+  btn.disabled = true;
+  $('#out').replaceChildren(el('p', 'empty', 'Resolving A, AAAA, CNAME, MX, NS, TXT for ' + domain + '...'));
+  try {
+    const data = await api('/api/resolve_all?domain=' + encodeURIComponent(domain));
+    if (!data.ok) {
+      const box = el('div', 'error-box');
+      box.appendChild(el('strong', '', data.error));
+      $('#out').replaceChildren(box);
+    } else {
+      renderAllTypes(data);
+    }
+    await refreshSide();
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$('#reverseBtn').addEventListener('click', async () => {
+  const ip = $('#domain').value.trim();
+  if (!ip) { toast('Type an IPv4 address (e.g. 8.8.8.8) in the box first'); $('#domain').focus(); return; }
+  const btn = $('#reverseBtn');
+  btn.disabled = true;
+  $('#out').replaceChildren(el('p', 'empty', 'Reverse lookup (PTR) for ' + ip + '...'));
+  try {
+    render(await api('/api/reverse?ip=' + encodeURIComponent(ip)));
+    await refreshSide();
+  } catch (err) {
+    $('#out').replaceChildren(el('p', 'empty', 'Cannot reach dns.exe web server'));
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// Live TTL countdown for the answer currently on screen (cache entries keep their own countdown below)
+function tickResultTtl() {
+  $$('.live-ttl').forEach(td => {
+    const left = Math.max(0, Math.round(Number(td.dataset.ttl) - (Date.now() - Number(td.dataset.t0)) / 1000));
+    td.textContent = left + 's' + (left === 0 ? ' (expired)' : '');
+  });
+}
+setInterval(tickResultTtl, 1000);
+
+async function clearAllCache() {
+  await api('/api/clear', { method: 'POST' });
+  toast('Cache and delegations cleared');
+  refreshSide();
+}
+$('#clearSideBtn').addEventListener('click', clearAllCache);
+$('#clearCacheBtn').addEventListener('click', clearAllCache);
+$('#cacheFilter').addEventListener('input', drawCacheViews);
+
+function renderLab(d) {
+  const box = $('#labOut');
+  box.textContent = '';
+
+  const charts = el('div', 'charts-grid');
+  const maxLat = Math.max(1, ...d.reports.map(r => r.p95Ms));
+  const maxUp = Math.max(1, ...d.reports.map(r => r.upstream));
+
+  const c1 = el('div', 'chart-card'); c1.appendChild(el('h3', '', 'Cache Hit Ratio (%)'));
+  const c2 = el('div', 'chart-card'); c2.appendChild(el('h3', '', '95th Percentile Latency (ms)'));
+  const c3 = el('div', 'chart-card'); c3.appendChild(el('h3', '', 'Upstream Queries Sent'));
+
+  d.reports.forEach(r => {
+    const shortName = r.policy.split('(')[0].trim();
+    const mkBar = (parent, valText, pct) => {
+      const row = el('div', 'bar-row');
+      const meta = el('div', 'bar-meta');
+      meta.appendChild(el('span', '', shortName));
+      meta.appendChild(el('span', 'mono', valText));
+      const trk = el('div', 'bar-track');
+      const fl = el('div', 'bar-fill'); fl.style.width = Math.max(3, Math.min(100, pct)) + '%';
+      trk.appendChild(fl);
+      row.appendChild(meta); row.appendChild(trk);
+      parent.appendChild(row);
+    };
+    mkBar(c1, r.hitRatio.toFixed(1) + '%', r.hitRatio);
+    mkBar(c2, Math.round(r.p95Ms) + ' ms', (r.p95Ms / maxLat) * 100);
+    mkBar(c3, String(r.upstream), (r.upstream / maxUp) * 100);
+  });
+  charts.appendChild(c1); charts.appendChild(c2); charts.appendChild(c3);
+  box.appendChild(charts);
+
+  const t = el('table');
+  const head = el('tr');
+  [['Policy', ''], ['Answered', 'n'], ['Hit Ratio', 'n'], ['Mean', 'n'], ['Median', 'n'], ['P95', 'n'],
+   ['Upstream', 'n'], ['Prefetches', 'n'], ['Stale Served', 'n']].forEach(([h, c]) => head.appendChild(el('th', c, h)));
+  t.appendChild(head);
+  d.reports.forEach(r => {
+    const tr = el('tr');
+    [[r.policy, ''], [r.answered + '/' + r.queries, 'n'], [r.hitRatio.toFixed(1) + '%', 'n'],
+     [r.meanMs.toFixed(1) + ' ms', 'n'], [Math.round(r.medianMs) + ' ms', 'n'], [Math.round(r.p95Ms) + ' ms', 'n'],
+     [r.upstream, 'n'], [r.prefetches, 'n'], [r.staleServed, 'n']].forEach(([v, c]) => tr.appendChild(el('td', c, String(v))));
+    t.appendChild(tr);
+  });
+  box.appendChild(t);
+  box.appendChild(el('p', 'empty', d.queries + ' Zipf queries from ' + d.source + (d.outage ? ' (simulated outage 55%-70%).' : '.')));
+}
+
+$('#labGo').addEventListener('click', async () => {
+  const go = $('#labGo');
+  go.disabled = true;
+  $('#labOut').replaceChildren(el('p', 'empty', 'Running real DNS replay across 4 cache policies... this may take ~30-90 seconds.'));
+  try {
+    const q = $('#labQueries').value || 80;
+    renderLab(await api('/api/lab?queries=' + encodeURIComponent(q) + '&outage=' + ($('#labOutage').checked ? 1 : 0)));
+  } catch (err) {
+    $('#labOut').replaceChildren(el('p', 'empty', 'Lab failed. Check that dns.exe is running.'));
+  } finally {
+    go.disabled = false;
+  }
+});
+
+async function loadFileHistory() {
+  try {
+    const d = await api('/api/history/file');
+    if (!d.ok) { $('#fileMeta').textContent = d.error; return; }
+    $('#fileMeta').textContent = `File: ${d.path} | Size: ${d.bytes} bytes (seekg/tellg) | Total lifetime queries (dns_stats.bin): ${d.persistentCounter}`;
+    const box = $('#fileTable');
+    box.textContent = '';
+    if (!d.lines.length) { box.appendChild(el('p', 'empty', 'Log file is empty. Resolve a domain to persist entries.')); return; }
+    const t = el('table');
+    const head = el('tr');
+    ['Timestamp', 'Domain', 'Type', 'Status', 'Latency'].forEach(h => head.appendChild(el('th', '', h)));
+    t.appendChild(head);
+    d.lines.slice().reverse().forEach(line => {
+      const parts = line.split(',');
+      const tr = el('tr');
+      parts.forEach((p, idx) => tr.appendChild(el('td', idx === 1 ? 'mono' : '', idx === 4 ? p + ' ms' : p)));
+      t.appendChild(tr);
+    });
+    box.appendChild(t);
+  } catch (e) {
+    $('#fileMeta').textContent = 'Failed to load log file.';
+  }
+}
+
+$('#refreshFileBtn').addEventListener('click', loadFileHistory);
+$('#clearFileBtn').addEventListener('click', async () => {
+  await api('/api/history/clear', { method: 'POST' });
+  toast('Log file truncated');
+  loadFileHistory();
+  refreshSide();
+});
+
+setInterval(() => { cacheRows.forEach(r => r.remaining--); drawCacheViews(); }, 1000);
+refreshSide();
+</script>
+</body>
+</html>

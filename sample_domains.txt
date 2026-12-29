@@ -1,0 +1,6 @@
+# sample batch file: one domain per line, optional record type
+www.google.com
+github.com
+wikipedia.org MX
+cloudflare.com NS
+vit.edu

@@ -1,0 +1,1 @@
+g++ -std=c++14 -I. main.cpp DNSResolver.cpp DNSCache.cpp DelegationCache.cpp DNSPacket.cpp FileManager.cpp Workload.cpp PolicyLab.cpp WebServer.cpp models/DNSRecord.cpp servers/DNSServer.cpp servers/RootServer.cpp servers/TLDServer.cpp servers/AuthoritativeServer.cpp -o dns.exe -lws2_32
