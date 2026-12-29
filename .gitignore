@@ -1,2 +1,7 @@
 *.exe
 *.o
+
+dns_export_history.csv
+dns_export_history.json
+dns_query_history.log
+dns_stats.bin
